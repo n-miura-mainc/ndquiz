@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>NATION DRIVE 忘年会クイズ</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="mock.js"></script>
+<script>
+  /* ===== 設定はここだけ（2か所を書き換えてください） ===== */
+  const CONFIG = {
+    GAS_URL: 'ここにApps ScriptのウェブアプリURL（…/exec）を貼る',
+    LIFF_ID: 'ここにLIFF IDを貼る',
+    POLL_MS: 2500,
+  };
+</script>
+<style>
+:root{--navy:#0f1d3d;--navy2:#162a55;--gold:#e3b34a;--gold2:#f6d488;--red:#c8102e;--ink:#fff;--mute:rgba(255,255,255,.65);--ok:#2ecc71;--ng:#ff5a6a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 50% -10%,#2a3f7a 0%,var(--navy) 55%,#08112a 100%) fixed;min-height:100%;overflow-x:hidden}
+.wrap{max-width:520px;margin:0 auto;padding:18px 16px 32px;min-height:100vh;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--gold);font-weight:700}
+.top .me{letter-spacing:0;color:var(--mute);font-weight:400}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(227,179,74,.35);border-radius:18px;padding:22px 18px;margin-top:16px}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
+h1{font-size:30px;font-weight:900;line-height:1.3;background:linear-gradient(180deg,#fff7dc,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:22px;font-weight:900;line-height:1.45}
+p.sub{font-size:14px;color:var(--mute);line-height:1.7;margin-top:10px}
+input{width:100%;font-size:18px;padding:14px;border-radius:12px;border:2px solid rgba(227,179,74,.5);background:rgba(0,0,0,.25);color:#fff;margin-top:14px;outline:none}
+input:focus{border-color:var(--gold)}
+.btn{display:block;width:100%;border:none;border-radius:14px;padding:18px;font-size:19px;font-weight:900;color:#2a1d05;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 6px 0 #9a7425,0 10px 24px rgba(0,0,0,.35);margin-top:18px;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #9a7425}
+.btn:disabled{opacity:.45}
+.qno{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.15em;color:var(--navy);background:var(--gold);border-radius:999px;padding:5px 14px}
+.big{font-size:64px;font-weight:900;color:var(--gold2);margin:10px 0;line-height:1}
+.qtext{font-size:19px;font-weight:800;line-height:1.6;margin-top:12px}
+.timer{font-family:ui-monospace,Menlo,monospace;font-size:15px;color:var(--gold2);margin-top:6px}
+.choices{display:grid;gap:12px;margin-top:18px}
+.ch{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;border-radius:14px;padding:14px;font-size:16px;font-weight:700;line-height:1.4;cursor:pointer}
+.ch b{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:var(--red);color:#fff}
+.ch:active{background:rgba(227,179,74,.25)}
+.ch.sel{border-color:var(--gold);background:rgba(227,179,74,.22)}
+.ch.right{border-color:var(--ok);background:rgba(46,204,113,.18)}
+.ch.right b{background:var(--ok)}
+.ch.wrong{border-color:var(--ng);background:rgba(255,90,106,.15)}
+.ch[disabled]{cursor:default}
+.res{font-size:44px;font-weight:900;margin:6px 0}
+.res.ok{color:var(--ok)}.res.ng{color:var(--ng)}
+.note{font-size:14px;line-height:1.7;color:#e8ebf3;background:rgba(0,0,0,.2);border-radius:12px;padding:12px 14px;margin-top:14px;text-align:left}
+.dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--gold);margin:0 4px;animation:b 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes b{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.1)}}
+.rk{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px dashed rgba(255,255,255,.15);font-size:15px}
+.rk .n{width:34px;font-weight:900;color:var(--gold2);text-align:center}
+.rk .nm{flex:1;font-weight:700;text-align:left}
+.rk .s{font-weight:900}
+.rk .t{font-size:12px;color:var(--mute);width:62px;text-align:right}
+.rk.mine{background:rgba(227,179,74,.18);border-radius:10px}
+.err{color:#ffb3bb;font-size:13px;margin-top:10px}
+.foot{text-align:center;font-size:10px;color:var(--mute);margin-top:18px;letter-spacing:.15em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span>NATION DRIVE 2026</span><span class="me" id="me"></span></div>
+  <div class="center" id="app"><div class="dots"><span></span><span></span><span></span></div></div>
+  <div class="foot">BNI NATION DRIVE CHAPTER</div>
+</div>
+<script>
+(function(){
+  const MOCK = new URLSearchParams(location.search).has('mock');
+  const $app = document.getElementById('app');
+  const store = { get(k){ try { return JSON.parse(localStorage.getItem('ndq_'+k)); } catch(_) { return null; } }, set(k,v){ try { localStorage.setItem('ndq_'+k, JSON.stringify(v)); } catch(_){} } };
+  const api = MOCK ? window.MockAPI : {
+    async get(p){ const r = await fetch(CONFIG.GAS_URL + '?' + new URLSearchParams(p)); return r.json(); },
+    async post(b){ const r = await fetch(CONFIG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(b) }); return r.json(); },
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const sec = ms => (ms/1000).toFixed(2);
+
+  let me = { userId:null, name:null };
+  let st = null;               // サーバーの状態
+  let answers = {};            // 自分の回答 {q: {choice, ok, ms}}
+  let started = {}; // 問題ごとの表示開始時刻（端末内に保存）
+  let view = '';               // 現在の画面キー（同じ画面の再描画を防ぐ）
+  let timerId = null, rankingCache = null, sending = false;
+
+  async function boot(){
+    try{
+      if (MOCK) {
+        let id = null; try { id = sessionStorage.getItem('ndq_uid'); } catch(_){}
+        if(!id){ id = 'mock-' + Math.random().toString(36).slice(2,9); try { sessionStorage.setItem('ndq_uid', id); } catch(_){} }
+        me.userId = id;
+      } else {
+        await liff.init({ liffId: CONFIG.LIFF_ID });
+        if (!liff.isLoggedIn()) { liff.login(); return; }
+        const p = await liff.getProfile();
+        me.userId = p.userId; me.defaultName = p.displayName;
+      }
+      started = store.get('started_'+me.userId) || {};
+      me.name = store.get('name_'+me.userId);
+      if (!me.name) return renderName();
+      afterJoin();
+    }catch(e){ $app.innerHTML = `<div class="card"><h2>読み込みに失敗しました</h2><p class="sub">LINEアプリから開き直してください。</p><p class="err">${esc(e.message||e)}</p></div>`; }
+  }
+
+  function renderName(){
+    view = 'name';
+    $app.innerHTML = `
+      <h1>忘年会クイズ</h1>
+      <p class="sub">全8問・4択の早押しクイズです。<br>まずはお名前を入力してください。</p>
+      <div class="card">
+        <input id="nm" maxlength="20" placeholder="例：三浦 直樹" value="${esc(me.defaultName||'')}">
+        <button class="btn" id="go">参加する</button>
+        <p class="err" id="er"></p>
+      </div>`;
+    document.getElementById('go').onclick = async () => {
+      const name = document.getElementById('nm').value.trim();
+      if (!name) { document.getElementById('er').textContent = 'お名前を入力してください'; return; }
+      document.getElementById('go').disabled = true;
+      const r = await api.post({ action:'join', userId: me.userId, name });
+      if (r.error) { document.getElementById('er').textContent = r.error; document.getElementById('go').disabled = false; return; }
+      me.name = name; store.set('name_'+me.userId, name); afterJoin();
+    };
+  }
+
+  async function afterJoin(){
+    document.getElementById('me').textContent = me.name + ' さん';
+    try { const r = await api.get({ action:'me', userId: me.userId }); (r.answers||[]).forEach(a => answers[a.q] = a); } catch(_){}
+    poll();
+  }
+
+  async function poll(){
+    try { st = await api.get({}); render(); } catch(_){}
+    setTimeout(poll, MOCK ? 600 : CONFIG.POLL_MS);
+  }
+
+  function stopTimer(){ if (timerId) { cancelAnimationFrame(timerId); timerId = null; } }
+
+  function render(){
+    if (!st) return;
+    const q = st.qNo, a = answers[q];
+    let key;
+    if (st.phase === 'idle') key = 'idle';
+    else if (st.phase === 'ranking') key = 'ranking';
+    else if (st.phase === 'reveal') key = 'reveal'+q;
+    else if (a) key = 'answered'+q;
+    else if (st.phase === 'closed') key = 'missed'+q;
+    else if (started[q]) key = 'question'+q;
+    else key = 'bridge'+q;
+    if (key === view) return;
+    view = key; stopTimer();
+    if (key === 'idle') return idle();
+    if (key === 'ranking') return ranking();
+    if (key.startsWith('reveal')) return reveal(q);
+    if (key.startsWith('answered')) return answered(q);
+    if (key.startsWith('missed')) return missed(q);
+    if (key.startsWith('question')) return question();
+    return bridge(q);
+  }
+
+  function idle(){
+    $app.innerHTML = `
+      <h1>まもなく開始！</h1>
+      <p class="sub">司会の合図でクイズが始まります。<br>この画面のままお待ちください。</p>
+      <div class="dots" style="margin-top:22px"><span></span><span></span><span></span></div>`;
+  }
+
+  // ブリッジ：全員そろって次の問題へ
+  function bridge(q){
+    $app.innerHTML = `
+      <span class="qno" style="align-self:center">QUESTION</span>
+      <div class="big">第${q}問</div>
+      <p class="sub">${q === st.total ? 'いよいよ最終問題！' : '準備ができたらボタンを押してください。'}<br>押した瞬間から回答時間を計測します。</p>
+      <button class="btn" id="go">第${q}問へ進む</button>`;
+    document.getElementById('go').onclick = () => {
+      started[q] = Date.now(); store.set('started_'+me.userId, started); view = ''; render();
+    };
+  }
+
+  function question(){
+    const Q = st.question, q = st.qNo, t0 = started[q];
+    $app.innerHTML = `
+      <div><span class="qno">第${q}問 / 全${st.total}問</span></div>
+      <div class="qtext">${esc(Q.text)}</div>
+      <div class="timer">⏱ <span id="tm">0.00</span> 秒</div>
+      <div class="choices">${['A','B','C','D'].map(k => `<button class="ch" data-k="${k}"><b>${k}</b><span>${esc(Q.choices[k])}</span></button>`).join('')}</div>
+      <p class="err" id="er"></p>`;
+    const tm = document.getElementById('tm');
+    const tick = () => { tm.textContent = sec(Date.now() - t0); timerId = requestAnimationFrame(tick); }; tick();
+    $app.querySelectorAll('.ch').forEach(b => b.onclick = async () => {
+      if (sending) return; sending = true;
+      const ms = Date.now() - t0; stopTimer(); tm.textContent = sec(ms);
+      $app.querySelectorAll('.ch').forEach(x => { x.disabled = true; if (x === b) x.classList.add('sel'); });
+      const choice = b.dataset.k;
+      try {
+        const r = await api.post({ action:'answer', userId: me.userId, name: me.name, q, choice, ms });
+        if (r.error === 'closed') { view=''; st.phase = 'closed'; render(); }
+        else if (r.error) { document.getElementById('er').textContent = '送信に失敗しました。もう一度押してください。'; $app.querySelectorAll('.ch').forEach(x => { x.disabled = false; x.classList.remove('sel'); }); }
+        else { answers[q] = { q, choice, ms }; view=''; render(); }
+      } catch(_) { document.getElementById('er').textContent = '通信エラー。もう一度押してください。'; $app.querySelectorAll('.ch').forEach(x => { x.disabled = false; x.classList.remove('sel'); }); }
+      sending = false;
+    });
+  }
+
+  function answered(q){
+    const a = answers[q];
+    $app.innerHTML = `
+      <span class="qno" style="align-self:center">第${q}問</span>
+      <h2 style="margin-top:14px">回答しました！</h2>
+      <div class="card">
+        <p class="sub" style="margin:0">あなたの回答</p>
+        <div class="big" style="font-size:52px">${esc(a.choice)}</div>
+        <p class="sub" style="margin:0">回答時間 <b style="color:var(--gold2)">${sec(a.ms)}秒</b></p>
+      </div>
+      <p class="sub">正解発表をお待ちください</p>
+      <div class="dots" style="margin-top:8px"><span></span><span></span><span></span></div>`;
+  }
+
+  function missed(q){
+    $app.innerHTML = `
+      <span class="qno" style="align-self:center">第${q}問</span>
+      <h2 style="margin-top:14px">回答が締め切られました…</h2>
+      <p class="sub">正解発表をお待ちください</p>
+      <div class="dots" style="margin-top:14px"><span></span><span></span><span></span></div>`;
+  }
+
+  function reveal(q){
+    const Q = st.question, a = answers[q], ans = st.answer;
+    const ok = a && a.choice === ans;
+    $app.innerHTML = `
+      <div><span class="qno">第${q}問 正解発表</span></div>
+      <div class="res ${ok?'ok':'ng'}">${a ? (ok ? '⭕ 正解！' : '❌ 残念…') : '— 未回答'}</div>
+      ${a ? `<p class="sub" style="margin:0">あなたの回答：${esc(a.choice)}（${sec(a.ms)}秒）</p>` : ''}
+      <div class="choices">${['A','B','C','D'].map(k => `<button class="ch ${k===ans?'right':''} ${a&&a.choice===k&&k!==ans?'wrong':''}" disabled><b>${k}</b><span>${esc(Q.choices[k])}</span></button>`).join('')}</div>
+      ${st.note ? `<div class="note">💡 ${esc(st.note)}</div>` : ''}
+      <p class="sub">${q < st.total ? '次の問題は、司会の合図で始まります' : '最終結果の発表をお待ちください'}</p>`;
+  }
+
+  async function ranking(){
+    $app.innerHTML = `<h1>最終結果</h1><div class="dots" style="margin-top:20px"><span></span><span></span><span></span></div>`;
+    try {
+      const r = await api.get({ action:'ranking' });
+      const list = r.ranking || [];
+      const mine = list.find(x => x.userId === me.userId);
+      const top = list.slice(0, 10);
+      $app.innerHTML = `
+        <h1>最終結果</h1>
+        ${mine ? `<div class="card"><p class="sub" style="margin:0">${esc(me.name)} さんの結果</p><div class="big" style="font-size:48px">${mine.rank}位</div><p class="sub" style="margin:0">${mine.correct} / ${st.total} 問正解（正解した問題の合計 ${sec(mine.ms)}秒）</p></div>` : ''}
+        <div class="card" style="padding:10px 12px">
+          ${top.map(x => `<div class="rk ${x.userId===me.userId?'mine':''}"><span class="n">${x.rank===1?'🥇':x.rank===2?'🥈':x.rank===3?'🥉':x.rank}</span><span class="nm">${esc(x.name)}</span><span class="s">${x.correct}問</span><span class="t">${sec(x.ms)}秒</span></div>`).join('')}
+        </div>
+        <p class="sub">正解数が同じ場合は、正解した問題の合計回答時間が短い人が上位です。</p>`;
+    } catch(_) { $app.innerHTML = '<h2>結果を読み込めませんでした</h2>'; }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

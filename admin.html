@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クイズ司会用</title>
+<script src="mock.js"></script>
+<script>
+  /* ===== 設定はここだけ（index.html と同じURLを貼ってください） ===== */
+  const CONFIG = { GAS_URL: 'ここにApps ScriptのウェブアプリURL（…/exec）を貼る', POLL_MS: 2000 };
+</script>
+<style>
+:root{--navy:#0f1d3d;--gold:#e3b34a;--gold2:#f6d488;--red:#c8102e;--mute:rgba(255,255,255,.6)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif;background:#0b1530;color:#fff}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:18px;color:var(--gold);letter-spacing:.1em}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(227,179,74,.35);border-radius:14px;padding:16px;margin-top:14px}
+input{width:100%;font-size:17px;padding:12px;border-radius:10px;border:2px solid rgba(227,179,74,.5);background:rgba(0,0,0,.3);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+.lbl{font-size:13px;color:var(--mute)}
+.val{font-size:22px;font-weight:900}
+.phase{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:900;font-size:14px}
+.p-idle{background:#555}.p-open{background:#2ecc71;color:#06301a}.p-closed{background:#f39c12;color:#3a2300}.p-reveal{background:var(--gold);color:#2a1d05}.p-ranking{background:var(--red)}
+.q{font-size:15px;line-height:1.6;margin-top:8px}
+.bars{margin-top:10px}
+.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:14px}
+.bar b{width:22px}.bar .t{flex:1;height:18px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--gold)}.bar.ans .t i{background:#2ecc71}
+.bar .n{width:28px;text-align:right}
+.btns{display:grid;gap:10px;margin-top:14px}
+button{font-size:18px;font-weight:900;padding:16px;border-radius:12px;border:none;cursor:pointer}
+.b-next{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1d05}
+.b-close{background:#f39c12;color:#3a2300}
+.b-reveal{background:#2ecc71;color:#06301a}
+.b-rank{background:var(--red);color:#fff}
+.b-reset{background:transparent;color:var(--mute);border:1px solid rgba(255,255,255,.25);font-size:13px;padding:10px}
+button:disabled{opacity:.3}
+.err{color:#ffb3bb;font-size:13px;margin-top:8px;min-height:18px}
+.hint{font-size:12px;color:var(--mute);line-height:1.7;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NATION DRIVE 忘年会クイズ ／ 司会用</h1>
+  <div class="card" id="login">
+    <p class="lbl">司会用パスワード（スプレッドシートの「設定」シートの ADMIN_KEY）</p>
+    <input id="key" type="password" style="margin-top:8px">
+    <div class="btns"><button class="b-next" id="enter">ログイン</button></div>
+    <p class="err" id="lerr"></p>
+  </div>
+  <div id="panel" style="display:none">
+    <div class="card">
+      <div class="row"><span class="lbl">現在</span><span class="val" id="qno">-</span></div>
+      <div class="row"><span class="lbl">状態</span><span class="phase" id="phase">-</span></div>
+      <div class="row"><span class="lbl">回答数</span><span class="val" id="cnt">-</span></div>
+      <div class="q" id="qtext"></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="btns">
+      <button class="b-next" data-cmd="next" id="bNext">▶ 次の問題を出す</button>
+      <button class="b-close" data-cmd="close" id="bClose">■ 回答を締め切る</button>
+      <button class="b-reveal" data-cmd="reveal" id="bReveal">◎ 正解を発表する</button>
+      <button class="b-rank" data-cmd="ranking" id="bRank">🏆 最終ランキングを発表</button>
+    </div>
+    <p class="err" id="err"></p>
+    <p class="hint">進め方：「次の問題を出す」→ 全員のスマホに「第◯問へ進む」ボタンが出ます → 回答がそろったら「締め切る」→「正解を発表」→ 次の問題へ。<br>全問終わったら「最終ランキングを発表」。</p>
+    <div class="btns" style="margin-top:26px"><button class="b-reset" data-cmd="reset" id="bReset">リハーサル用：すべてリセット（回答ログを削除）</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  const MOCK = new URLSearchParams(location.search).has('mock');
+  const api = MOCK ? window.MockAPI : {
+    async post(b){ const r = await fetch(CONFIG.GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(b) }); return r.json(); },
+  };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let key = '';
+  try { key = sessionStorage.getItem('ndq_admin') || ''; } catch(_){}
+  const PH = { idle:'待機中', open:'回答受付中', closed:'締め切り', reveal:'正解発表中', ranking:'ランキング発表' };
+
+  function show(s){
+    $('qno').textContent = s.qNo ? `第${s.qNo}問 / 全${s.total}問` : '開始前';
+    $('phase').textContent = PH[s.phase] || s.phase; $('phase').className = 'phase p-' + s.phase;
+    $('cnt').textContent = `${s.answered ?? 0} / ${s.participants ?? 0}人`;
+    $('qtext').textContent = s.question ? s.question.text : '';
+    const max = Math.max(1, ...Object.values(s.dist || {}));
+    $('bars').innerHTML = s.question ? ['A','B','C','D'].map(k => `<div class="bar ${k===s.answer?'ans':''}"><b>${k}</b><span class="t"><i style="width:${(s.dist[k]||0)/max*100}%"></i></span><span class="n">${s.dist[k]||0}</span></div>`).join('') + `<p class="hint">緑が正解（${esc(s.answer)}）。司会の画面にだけ表示されます。</p>` : '';
+    $('bNext').disabled = !(s.phase === 'idle' || s.phase === 'reveal') || s.qNo >= s.total;
+    $('bNext').textContent = s.qNo === 0 ? '▶ 第1問を出す（クイズ開始）' : `▶ 第${Math.min(s.qNo+1, s.total)}問を出す`;
+    $('bClose').disabled = s.phase !== 'open';
+    $('bReveal').disabled = s.phase !== 'closed';
+    $('bRank').disabled = !(s.phase === 'reveal' && s.qNo >= s.total);
+  }
+  async function call(cmd){
+    $('err').textContent = '';
+    const r = await api.post({ action:'admin', key, cmd });
+    if (r.error) { $('err').textContent = r.error; return null; }
+    show(r); return r;
+  }
+  async function enter(){
+    const r = await api.post({ action:'admin', key, cmd:'status' });
+    if (r.error) { $('lerr').textContent = r.error; return; }
+    try { sessionStorage.setItem('ndq_admin', key); } catch(_){}
+    $('login').style.display = 'none'; $('panel').style.display = 'block'; show(r);
+    setInterval(() => call('status'), MOCK ? 700 : CONFIG.POLL_MS);
+  }
+  $('enter').onclick = () => { key = $('key').value.trim(); enter(); };
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
+    const cmd = b.dataset.cmd;
+    if (cmd === 'reset' && !confirm('回答ログをすべて削除して最初に戻します。よろしいですか？')) return;
+    call(cmd);
+  });
+  if (key) enter();
+})();
+</script>
+</body>
+</html>
